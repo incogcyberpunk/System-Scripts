@@ -90,6 +90,8 @@ extra_packages=(
     filezilla
     netcat
     swaync
+    earlyoom
+    systembus-notify
     cups
     cups-pdf
     system-config-printer
@@ -244,6 +246,20 @@ function stow_user_systemd(){
     stow "${stow_args[@]}"
 }
 
+# Copy the earlyoom config from ~/dotfiles to /etc and restart earlyoom, so a
+# re-run applies an edited config. It is copied rather than stowed: earlyoom is
+# a system service that can kill any process, so its options must not live in a
+# file every program running as this user can edit.
+function setup_earlyoom(){
+    if ! pacman -Qi earlyoom >/dev/null ; then
+        echo "earlyoom is not installed, skipping its setup."
+        return 1
+    fi
+    sudo install -Dm644 "$HOME/dotfiles/earlyoom/etc/default/earlyoom" /etc/default/earlyoom || return 1
+    sudo systemctl enable earlyoom
+    sudo systemctl restart earlyoom
+}
+
 function enable_services(){
         # Enable and start various system services
         # sudo systemctl enable --now NetworkManager
@@ -255,6 +271,7 @@ function enable_services(){
         if sudo pacman -Qi cups >/dev/null ; then sudo systemctl enable --now cups ; fi
         sudo systemctl enable --now udisks2
         if sudo pacman -Qi auto-cpufreq >/dev/null ; then sudo systemctl enable --now auto-cpufreq ; fi
+        setup_earlyoom
 
         #Enable user services
         systemctl --user enable --now pipewire
@@ -299,6 +316,7 @@ Commands:
     dotfiles    Symlink the dotfiles in ~/dotfiles with stow
     patro       Install the Nepali Patro calendar
     services    Enable system and user services
+    earlyoom    Copy the earlyoom config from ~/dotfiles to /etc and restart earlyoom
 EOF
 }
 
@@ -324,6 +342,9 @@ case "$1" in
         ;;
     "services")
         enable_services
+        ;;
+    "earlyoom")
+        setup_earlyoom
         ;;
     "-h" | "--help")
         usage
