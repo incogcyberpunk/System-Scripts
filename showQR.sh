@@ -79,6 +79,12 @@ wifi() {
     caption="Wi-Fi: $ssid"
 }
 
+# Display width in characters, independent of the caller's locale
+width() {
+    local LC_ALL=C.UTF-8
+    echo "${#1}"
+}
+
 need qrencode
 need ghostty
 
@@ -96,13 +102,34 @@ esac
 
 [[ -n ${content//[[:space:]]/} ]] || die "No content to encode"
 
-art=$(printf '%s' "$content" | qrencode -m 1 -t UTF8i) || die "Content too long for a QR code"
+# UTF8 (not UTF8i) draws light modules as foreground blocks, which gives the
+# normal dark-on-light QR on a dark terminal theme. -m 2 keeps a light quiet
+# zone that scanners can find.
+art=$(printf '%s' "$content" | qrencode -m 2 -t UTF8) || die "Content too long for a QR code"
+mapfile -t qr <<<"$art"
+
+lines=("" "${qr[@]}" "")
+[[ -n $caption ]] && lines+=("$caption" "")
+lines+=("Press any key to close...")
+
+# Size the window to the content (2 spare columns per side) so no line wraps
+# and nothing scrolls off, and center every line in it.
+cols=0
+for line in "${lines[@]}"; do
+    w=$(width "$line")
+    ((w > cols)) && cols=$w
+done
+cols=$((cols + 4))
+text=""
+for i in "${!lines[@]}"; do
+    w=$(width "${lines[i]}")
+    ((i > 0)) && text+=$'\n'
+    [[ -n ${lines[i]} ]] && text+="$(printf '%*s' $(((cols - w) / 2)) '')${lines[i]}"
+done
 
 # Pass data via the environment (not argv or the command string): no shell
 # injection, and the Wi-Fi password is not visible in /proc/*/cmdline.
 # shellcheck disable=SC2016 # expanded by the popup's bash, not here
-QR_ART=$art QR_CAPTION=$caption ghostty --class=qr.popup -e bash -c '
-    printf "%s\n\n" "$QR_ART"
-    [[ -n $QR_CAPTION ]] && printf "%s\n\n" "$QR_CAPTION"
-    printf "Press any key to close..."
-    read -rsn 1'
+QR_TEXT=$text ghostty --class=qr.popup --window-padding-y=0 \
+    --window-width="$cols" --window-height="${#lines[@]}" \
+    -e bash -c 'printf "%s" "$QR_TEXT"; read -rsn 1'
