@@ -20,4 +20,4 @@ sudo virsh net-start default
 # Add NAT for libvirt
 sudo iptables -t nat -A POSTROUTING -s 192.168.122.0/24 -o enp0s25 -j MASQUERADE
 
-echo "Please install `spice-vdagent` inside your guest VMs and then start `spice-vdagent` as a user system service"
+echo 'Please install `spice-vdagent` inside your guest VMs and then start `spice-vdagent` as a user system service'
